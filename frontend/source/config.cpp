@@ -108,6 +108,11 @@ namespace Emu4VitaPlus
         {SCE_CTRL_RSTICK_LEFT, BUTTON_RIGHT_ANALOG_LEFT},
         {SCE_CTRL_RSTICK_RIGHT, BUTTON_RIGHT_ANALOG_RIGHT},
         {SCE_CTRL_PSBUTTON, BUTTON_HOME},
+        {SCE_CTRL_TOUCH_TOP_LEFT, LANG_FRONT_TOUCH_TOP_LEFT},
+        {SCE_CTRL_TOUCH_TOP_RIGHT, LANG_FRONT_TOUCH_TOP_RIGHT},
+        {SCE_CTRL_TOUCH_BOTTOM_LEFT, LANG_FRONT_TOUCH_BOTTOM_LEFT},
+        {SCE_CTRL_TOUCH_BOTTOM_RIGHT, LANG_FRONT_TOUCH_BOTTOM_RIGHT},
+        {SCE_CTRL_TOUCH_TWO_FINGERS, LANG_FRONT_TOUCH_TWO_FINGERS},
     };
 
     const std::unordered_map<uint8_t, LanguageString> Config::RetroTextMap = {
@@ -160,6 +165,7 @@ namespace Emu4VitaPlus
         swap_enter = false;
         sim_button_rear = false;
         sim_button_front = false;
+        ds4_touchpad_press = false;
         independent_config = DEFAULT_INDEPENDENT_CONFIG;
         reboot_when_loading_again = DEFAULT_REBOOT_WHEN_LOADING_AGAIN;
         speed_step = DEFAULT_SPEED_STEP;
@@ -262,6 +268,7 @@ namespace Emu4VitaPlus
         ini.SetBoolValue(MAIN_SECTION, "swap_enter", swap_enter);
         ini.SetBoolValue(MAIN_SECTION, "sim_button_rear", sim_button_rear);
         ini.SetBoolValue(MAIN_SECTION, "sim_button_front", sim_button_front);
+        ini.SetBoolValue(MAIN_SECTION, "ds4_touchpad_press", ds4_touchpad_press);
         ini.SetBoolValue(MAIN_SECTION, "independent_config", independent_config);
         ini.SetBoolValue(MAIN_SECTION, "auto_rotating", auto_rotating);
         ini.SetLongValue(MAIN_SECTION, "speed_step", speed_step);
@@ -381,6 +388,7 @@ namespace Emu4VitaPlus
         swap_enter = ini.GetBoolValue(MAIN_SECTION, "swap_enter", false);
         sim_button_rear = ini.GetBoolValue(MAIN_SECTION, "sim_button_rear", false);
         sim_button_front = ini.GetBoolValue(MAIN_SECTION, "sim_button_front", false);
+        ds4_touchpad_press = ini.GetBoolValue(MAIN_SECTION, "ds4_touchpad_press", false);
         independent_config = ini.GetBoolValue(MAIN_SECTION, "independent_config", DEFAULT_INDEPENDENT_CONFIG);
         auto_rotating = ini.GetBoolValue(MAIN_SECTION, "auto_rotating", true);
         speed_step = ini.GetLongValue(MAIN_SECTION, "speed_step", 0);
@@ -492,6 +500,18 @@ namespace Emu4VitaPlus
     bool Config::RearEnabled()
     {
         return mouse == CONFIG_MOUSE_REAR || sim_button_rear;
+    }
+
+    bool Config::HasTouchHotkey()
+    {
+        for (const uint32_t hotkey : hotkeys)
+        {
+            if (hotkey & SCE_CTRL_TOUCH_KEYS)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     float Config::GetSpeedStep()

@@ -1,6 +1,7 @@
 #include <psp2/apputil.h>
 #include <psp2/ctrl.h>
 #include <psp2/system_param.h>
+#include <stdlib.h>
 #include <string.h>
 #include "input.h"
 #include "log.h"
@@ -8,6 +9,11 @@
 #define N_CTRL_PORTS 4
 #define ANALOG_CENTER 128
 #define ANALOG_THRESHOLD 64
+
+// a touch longer than this is not a tap (microseconds)
+#define TOUCH_TAP_MAX_TIME 600000ull
+// a finger that moves farther than this is not a tap (touch state units, half of the panel resolution)
+#define TOUCH_TAP_MAX_MOVE 32
 
 uint32_t EnterButton = SCE_CTRL_CROSS;
 
@@ -147,7 +153,8 @@ namespace Emu4VitaPlus
         if ((waiting ? sceCtrlReadBufferPositiveExt2(0, &ctrl_data, 1) : sceCtrlPeekBufferPositiveExt2(0, &ctrl_data, 1)) > 0)
         {
             uint32_t key = ctrl_data.buttons;
-            key &= ~SCE_CTRL_HEADPHONE;
+            const bool touchpad_pressed = key & SCE_CTRL_DS4_TOUCHPAD;
+            key &= ~(SCE_CTRL_HEADPHONE | SCE_CTRL_TOUCH_KEYS | SCE_CTRL_DS4_TOUCHPAD);
             if (ctrl_data.lx < (ANALOG_CENTER - ANALOG_THRESHOLD))
                 key |= SCE_CTRL_LSTICK_LEFT;
             else if (ctrl_data.lx > (ANALOG_CENTER + ANALOG_THRESHOLD))
@@ -174,6 +181,7 @@ namespace Emu4VitaPlus
             _right_analog.y = ctrl_data.ry;
 
             key = _ProcTurbo(key);
+            key |= _ProcTouchKeys(touchpad_pressed);
             _ProcCallbacks(key);
 
             _last_key = key;
@@ -234,6 +242,128 @@ namespace Emu4VitaPlus
         }
 
         return key;
+    }
+
+    // True when a DualShock 4 is connected. ds4vita and ds34vita report it as the type of an external port.
+    static bool IsDs4Connected()
+    {
+        SceCtrlPortInfo info;
+        if (sceCtrlGetControllerPortInfo(&info) < 0)
+        {
+            return false;
+        }
+
+        // port 0 is the Vita's own buttons
+        for (size_t i = 1; i < sizeof(info.port); i++)
+        {
+            if (info.port[i] == SCE_CTRL_TYPE_DS4)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /*
+    A tap is reported when the last finger is lifted, as a key that is down for one poll:
+      - two or more fingers at once: SCE_CTRL_TOUCH_TWO_FINGERS
+      - one finger that did not move: the SCE_CTRL_TOUCH_* key of the quarter of the screen it touched
+    If a press of the touchpad is required and a DualShock 4 is connected when the touch starts,
+    the touchpad must also be pressed during the touch. The press shows that the tap is meant,
+    so the limits on time and movement are not used, and the quarter is taken where the finger was when the touchpad was pressed.
+    Uses the touch state of the previous poll, which is at most one poll interval old.
+    */
+    uint32_t Input::_ProcTouchKeys(bool touchpad_pressed)
+    {
+        const bool reset = _touch_keys_reset.exchange(false, std::memory_order_acquire);
+        const bool enabled = _touch_keys_enabled.load(std::memory_order_relaxed) && _front_touch.IsEnabled();
+        if (reset || !enabled)
+        {
+            _touch_tap.tracking = false;
+            _touch_tap.wait_release = true;
+        }
+
+        if (!enabled)
+        {
+            return 0;
+        }
+
+        const TouchState *state = _front_touch.Get();
+        if (state->count > 0)
+        {
+            if (_touch_tap.wait_release)
+            {
+                return 0;
+            }
+
+            const TouchPoint &point = state->points[0];
+            if (!_touch_tap.tracking)
+            {
+                _touch_tap.tracking = true;
+                _touch_tap.moved = false;
+                _touch_tap.max_fingers = 0;
+                _touch_tap.start = point;
+                _touch_tap.start_time = sceKernelGetProcessTimeWide();
+                _touch_tap.need_press = _touchpad_press_required.load(std::memory_order_relaxed) && IsDs4Connected();
+                _touch_tap.pressed = false;
+            }
+
+            if (_touch_tap.need_press && touchpad_pressed && !_touch_tap.pressed)
+            {
+                _touch_tap.pressed = true;
+                _touch_tap.start = point;
+            }
+
+            if (state->count > _touch_tap.max_fingers)
+            {
+                _touch_tap.max_fingers = state->count;
+            }
+
+            if (state->count == 1 &&
+                (abs(point.x - _touch_tap.start.x) > TOUCH_TAP_MAX_MOVE || abs(point.y - _touch_tap.start.y) > TOUCH_TAP_MAX_MOVE))
+            {
+                _touch_tap.moved = true;
+            }
+
+            return 0;
+        }
+
+        _touch_tap.wait_release = false;
+        if (!_touch_tap.tracking)
+        {
+            return 0;
+        }
+
+        _touch_tap.tracking = false;
+        if (_touch_tap.need_press)
+        {
+            if (!_touch_tap.pressed)
+            {
+                return 0;
+            }
+        }
+        else if (sceKernelGetProcessTimeWide() - _touch_tap.start_time > TOUCH_TAP_MAX_TIME)
+        {
+            return 0;
+        }
+
+        if (_touch_tap.max_fingers >= 2)
+        {
+            return SCE_CTRL_TOUCH_TWO_FINGERS;
+        }
+
+        if (_touch_tap.moved && !_touch_tap.need_press)
+        {
+            return 0;
+        }
+
+        static const uint32_t keys[] = {SCE_CTRL_TOUCH_TOP_LEFT,
+                                        SCE_CTRL_TOUCH_TOP_RIGHT,
+                                        SCE_CTRL_TOUCH_BOTTOM_LEFT,
+                                        SCE_CTRL_TOUCH_BOTTOM_RIGHT};
+        const TouchAxis &center = _front_touch.GetCenter();
+        return keys[(_touch_tap.start.y < center.y ? 0 : 2) | (_touch_tap.start.x < center.x ? 0 : 1)];
     }
 
     void Input::_ProcCallbacks(uint32_t key)

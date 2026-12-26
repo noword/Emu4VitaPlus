@@ -117,11 +117,16 @@ void Ui::CreateTables()
     UpdateControllerOptions();
 
     std::vector<ItemBase *> hotkeys;
-    hotkeys.reserve(HOT_KEY_COUNT + 1);
+    hotkeys.reserve(HOT_KEY_COUNT + 2);
     for (size_t i = 0; i < HOT_KEY_COUNT; i++)
     {
         hotkeys.emplace_back(new ItemHotkey((HotKeyConfig)i, &gConfig->hotkeys[i], std::bind(&Emulator::SetHotKeys, gEmulator)));
     }
+    // takes effect when the menu is closed (Ui::OnStatusChanged)
+    hotkeys.emplace_back(new ItemConfig(LANG_DS4_TOUCHPAD_PRESS,
+                                        LANG_DS4_TOUCHPAD_PRESS_INFO,
+                                        &gConfig->ds4_touchpad_press,
+                                        {LANG_DISABLED, LANG_ENABLED}));
     hotkeys.emplace_back(new ItemBase(LANG_RESET_CONFIGS, "", std::bind(&Ui::_ResetHotkey, this)));
     hotkeys[SWITCH_KEYBOARD]->SetVisable(ENABLE_KEYBOARD);
     hotkeys[KEYBOARD_UP]->SetVisable(ENABLE_KEYBOARD);
