@@ -172,9 +172,11 @@ namespace Emu4VitaPlus
             _touch_keys_reset.store(true, std::memory_order_release);
         };
 
-        // While a DualShock 4 is connected, report a tap only if its touchpad was pressed during the touch.
+        // While a DualShock 4 is in use, report a tap only if its touchpad was pressed during the touch.
         // Plugins such as ds4vita pass a finger on the touchpad as a touch on the front screen, so a light touch would be a tap.
         // The press is reported only by plugins that report SCE_CTRL_DS4_TOUCHPAD, such as ds34vita.
+        // A touch on the Vita's own screen cannot be told apart from one on the touchpad,
+        // so the DualShock 4 is in use only from a press of one of its buttons until a press of one of the Vita's (see _UpdateDs4InUse).
         void SetTouchpadPressRequired(bool required) { _touchpad_press_required.store(required, std::memory_order_relaxed); };
 
     protected:
@@ -205,7 +207,14 @@ namespace Emu4VitaPlus
         std::atomic<bool> _touchpad_press_required{false};
         TouchTapState _touch_tap{};
 
+        // shared by all inputs, so that the menu and the game agree on the device in use
+        static std::atomic<bool> _ds4_in_use;
+        uint32_t _last_own_buttons{0};
+        uint32_t _last_own_held{0};
+        uint32_t _last_ds4_buttons{0};
+
         uint32_t _ProcTurbo(uint32_t key);
+        void _UpdateDs4InUse(uint32_t buttons);
         uint32_t _ProcTouchKeys(bool touchpad_pressed);
         virtual void _ProcCallbacks(uint32_t key);
     };

@@ -17,6 +17,8 @@
 
 uint32_t EnterButton = SCE_CTRL_CROSS;
 
+std::atomic<bool> Emu4VitaPlus::Input::_ds4_in_use{false};
+
 const int16_t Emu4VitaPlus::Input::_analog_map_table[0x100] = {
     -32767, -32510, -32253, -31996, -31739, -31482, -31225, -30968, -30711, -30454, -30197, -29940, -29683, -29426, -29169, -28912,
     -28655, -28398, -28141, -27884, -27627, -27370, -27113, -26856, -26599, -26342, -26085, -25828, -25571, -25314, -25057, -24800,
@@ -153,6 +155,11 @@ namespace Emu4VitaPlus
         if ((waiting ? sceCtrlReadBufferPositiveExt2(0, &ctrl_data, 1) : sceCtrlPeekBufferPositiveExt2(0, &ctrl_data, 1)) > 0)
         {
             uint32_t key = ctrl_data.buttons;
+            if (_touchpad_press_required.load(std::memory_order_relaxed))
+            {
+                _UpdateDs4InUse(key);
+            }
+
             const bool touchpad_pressed = key & SCE_CTRL_DS4_TOUCHPAD;
             key &= ~(SCE_CTRL_HEADPHONE | SCE_CTRL_TOUCH_KEYS | SCE_CTRL_DS4_TOUCHPAD);
             if (ctrl_data.lx < (ANALOG_CENTER - ANALOG_THRESHOLD))
@@ -266,10 +273,46 @@ namespace Emu4VitaPlus
     }
 
     /*
+    ds34vita reports the buttons of the Vita and of a DualShock 4 together on port 0, and those of the DualShock 4 alone on port 1.
+    The DualShock 4 is in use from a press of one of its buttons until a press of one of the Vita's own buttons.
+    So taps on the Vita's own screen work while a DualShock 4 is connected but put aside, after any button of the Vita is pressed.
+    A button of the DualShock 4 that changes between the reads of port 0 and port 1 shows up on port 0 alone for one poll,
+    so a button of the Vita counts only when it is seen in two polls in a row.
+    The sticks are not used, because a stick that drifts would change the device by itself.
+    `buttons` is what port 0 reports.
+    */
+    void Input::_UpdateDs4InUse(uint32_t buttons)
+    {
+        static const uint32_t not_buttons = SCE_CTRL_HEADPHONE | SCE_CTRL_PSBUTTON | SCE_CTRL_TOUCH_KEYS;
+
+        uint32_t ds4_buttons = 0;
+        SceCtrlData ds4_data;
+        if (sceCtrlPeekBufferPositiveExt2(1, &ds4_data, 1) > 0)
+        {
+            ds4_buttons = ds4_data.buttons & ~not_buttons;
+        }
+
+        const uint32_t own_buttons = buttons & ~ds4_buttons & ~not_buttons;
+        const uint32_t own_held = own_buttons & _last_own_buttons;
+        if (own_held & ~_last_own_held)
+        {
+            _ds4_in_use.store(false, std::memory_order_relaxed);
+        }
+        else if (ds4_buttons & ~_last_ds4_buttons)
+        {
+            _ds4_in_use.store(true, std::memory_order_relaxed);
+        }
+
+        _last_own_buttons = own_buttons;
+        _last_own_held = own_held;
+        _last_ds4_buttons = ds4_buttons;
+    }
+
+    /*
     A tap is reported when the last finger is lifted, as a key that is down for one poll:
       - two or more fingers at once: SCE_CTRL_TOUCH_TWO_FINGERS
       - one finger that did not move: the SCE_CTRL_TOUCH_* key of the quarter of the screen it touched
-    If a press of the touchpad is required and a DualShock 4 is connected when the touch starts,
+    If a press of the touchpad is required and a DualShock 4 is connected and in use (see _UpdateDs4InUse) when the touch starts,
     the touchpad must also be pressed during the touch. The press shows that the tap is meant,
     so the limits on time and movement are not used, and the quarter is taken where the finger was when the touchpad was pressed.
     Uses the touch state of the previous poll, which is at most one poll interval old.
@@ -305,7 +348,9 @@ namespace Emu4VitaPlus
                 _touch_tap.max_fingers = 0;
                 _touch_tap.start = point;
                 _touch_tap.start_time = sceKernelGetProcessTimeWide();
-                _touch_tap.need_press = _touchpad_press_required.load(std::memory_order_relaxed) && IsDs4Connected();
+                _touch_tap.need_press = _touchpad_press_required.load(std::memory_order_relaxed) &&
+                                        _ds4_in_use.load(std::memory_order_relaxed) &&
+                                        IsDs4Connected();
                 _touch_tap.pressed = false;
             }
 

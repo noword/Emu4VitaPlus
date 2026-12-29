@@ -2126,9 +2126,9 @@
     {
         "No.": "178",
         "Tag": "LANG_DS4_TOUCHPAD_PRESS_INFO",
-        "English": "While a DualShock 4 is connected, only taps that press the touchpad count (needs ds34vita)",
-        "Chinese": "连接 DualShock 4 时，只有按下触控板的点击才有效（需要 ds34vita）",
-        "Japanese": "PS4コントローラー接続中は、タッチパッドを押し込んだタップだけ反応（ds34vitaが必要）",
+        "English": "While a DualShock 4 is in use, only taps that press the touchpad count. A press of a Vita button goes back to plain taps (needs ds34vita)",
+        "Chinese": "使用 DualShock 4 时，只有按下触控板的点击才有效。按下 Vita 本机按键后恢复普通点击（需要 ds34vita）",
+        "Japanese": "PS4コントローラーを使っている間は、タッチパッドを押し込んだタップだけ反応。Vita本体のボタンを押すとふつうのタップに戻る（ds34vitaが必要）",
         "Italian": "",
         "French": "",
         "Spanish": "",
