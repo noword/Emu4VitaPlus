@@ -14,6 +14,8 @@
 #define TOUCH_TAP_MAX_TIME 600000ull
 // a finger that moves farther than this is not a tap (touch state units, half of the panel resolution)
 #define TOUCH_TAP_MAX_MOVE 32
+// how often to look for a DualShock 4 while the touchpad press is required (microseconds)
+#define DS4_CHECK_INTERVAL 1000000ull
 
 uint32_t EnterButton = SCE_CTRL_CROSS;
 
@@ -279,17 +281,29 @@ namespace Emu4VitaPlus
     A button of the DualShock 4 that changes between the reads of port 0 and port 1 shows up on port 0 alone for one poll,
     so a button of the Vita counts only when it is seen in two polls in a row.
     The sticks are not used, because a stick that drifts would change the device by itself.
+    Port 1 is read only while a DualShock 4 is connected (looked for once a second), and into a cleared buffer:
+    some plugins, such as TurboPad, look at the buffer even when the read fails, and leftover data opened TurboPad's menu.
     `buttons` is what port 0 reports.
     */
     void Input::_UpdateDs4InUse(uint32_t buttons)
     {
         static const uint32_t not_buttons = SCE_CTRL_HEADPHONE | SCE_CTRL_PSBUTTON | SCE_CTRL_TOUCH_KEYS;
 
-        uint32_t ds4_buttons = 0;
-        SceCtrlData ds4_data;
-        if (sceCtrlPeekBufferPositiveExt2(1, &ds4_data, 1) > 0)
+        const uint64_t now = sceKernelGetProcessTimeWide();
+        if (now - _ds4_check_time >= DS4_CHECK_INTERVAL)
         {
-            ds4_buttons = ds4_data.buttons & ~not_buttons;
+            _ds4_connected = IsDs4Connected();
+            _ds4_check_time = now;
+        }
+
+        uint32_t ds4_buttons = 0;
+        if (_ds4_connected)
+        {
+            SceCtrlData ds4_data{};
+            if (sceCtrlPeekBufferPositiveExt2(1, &ds4_data, 1) > 0)
+            {
+                ds4_buttons = ds4_data.buttons & ~not_buttons;
+            }
         }
 
         const uint32_t own_buttons = buttons & ~ds4_buttons & ~not_buttons;
