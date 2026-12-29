@@ -209,11 +209,11 @@ namespace Emu4VitaPlus
 
         // shared by all inputs, so that the menu and the game agree on the device in use
         static std::atomic<bool> _ds4_in_use;
+        static std::atomic<bool> _ds4_connected;
+        static std::atomic<uint64_t> _ds4_check_time;
         uint32_t _last_own_buttons{0};
         uint32_t _last_own_held{0};
         uint32_t _last_ds4_buttons{0};
-        uint64_t _ds4_check_time{0};
-        bool _ds4_connected{false};
 
         uint32_t _ProcTurbo(uint32_t key);
         void _UpdateDs4InUse(uint32_t buttons);

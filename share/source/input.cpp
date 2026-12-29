@@ -20,6 +20,8 @@
 uint32_t EnterButton = SCE_CTRL_CROSS;
 
 std::atomic<bool> Emu4VitaPlus::Input::_ds4_in_use{false};
+std::atomic<bool> Emu4VitaPlus::Input::_ds4_connected{false};
+std::atomic<uint64_t> Emu4VitaPlus::Input::_ds4_check_time{0};
 
 const int16_t Emu4VitaPlus::Input::_analog_map_table[0x100] = {
     -32767, -32510, -32253, -31996, -31739, -31482, -31225, -30968, -30711, -30454, -30197, -29940, -29683, -29426, -29169, -28912,
@@ -276,7 +278,8 @@ namespace Emu4VitaPlus
 
     /*
     ds34vita reports the buttons of the Vita and of a DualShock 4 together on port 0, and those of the DualShock 4 alone on port 1.
-    The DualShock 4 is in use from a press of one of its buttons until a press of one of the Vita's own buttons.
+    The DualShock 4 is in use from a press of one of its buttons, or from when it is connected
+    (or found connected when the emulator starts), until a press of one of the Vita's own buttons.
     So taps on the Vita's own screen work while a DualShock 4 is connected but put aside, after any button of the Vita is pressed.
     A button of the DualShock 4 that changes between the reads of port 0 and port 1 shows up on port 0 alone for one poll,
     so a button of the Vita counts only when it is seen in two polls in a row.
@@ -290,14 +293,23 @@ namespace Emu4VitaPlus
         static const uint32_t not_buttons = SCE_CTRL_HEADPHONE | SCE_CTRL_PSBUTTON | SCE_CTRL_TOUCH_KEYS;
 
         const uint64_t now = sceKernelGetProcessTimeWide();
-        if (now - _ds4_check_time >= DS4_CHECK_INTERVAL)
+        if (now - _ds4_check_time.load(std::memory_order_relaxed) >= DS4_CHECK_INTERVAL)
         {
-            _ds4_connected = IsDs4Connected();
-            _ds4_check_time = now;
+            _ds4_check_time.store(now, std::memory_order_relaxed);
+            const bool connected = IsDs4Connected();
+            if (connected && !_ds4_connected.exchange(connected, std::memory_order_relaxed))
+            {
+                // a DualShock 4 that has just been connected is the device in use
+                _ds4_in_use.store(true, std::memory_order_relaxed);
+            }
+            else
+            {
+                _ds4_connected.store(connected, std::memory_order_relaxed);
+            }
         }
 
         uint32_t ds4_buttons = 0;
-        if (_ds4_connected)
+        if (_ds4_connected.load(std::memory_order_relaxed))
         {
             SceCtrlData ds4_data{};
             if (sceCtrlPeekBufferPositiveExt2(1, &ds4_data, 1) > 0)
