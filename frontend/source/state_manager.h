@@ -3,7 +3,8 @@
 #include <vita2d.h>
 #include "file.h"
 
-#define MAX_STATES 6
+// the auto state and 20 slots (01 to 20)
+#define MAX_STATES 21
 #define AUTO_STATE_INDEX 0
 #define STATE_SCREENSHOT_HEIGHT 96
 
