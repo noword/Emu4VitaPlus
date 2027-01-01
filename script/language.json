@@ -2050,5 +2050,89 @@
         "Spanish": "",
         "Russian": "Это ядро официально не поддерживается RetroAchievements",
         "Comments": ""
+    },
+    {
+        "No.": "172",
+        "Tag": "LANG_FRONT_TOUCH_TOP_LEFT",
+        "English": "Front touch (top left)",
+        "Chinese": "前触控屏(左上)",
+        "Japanese": "前面タッチ(左上)",
+        "Italian": "",
+        "French": "",
+        "Spanish": "",
+        "Russian": "",
+        "Comments": ""
+    },
+    {
+        "No.": "173",
+        "Tag": "LANG_FRONT_TOUCH_TOP_RIGHT",
+        "English": "Front touch (top right)",
+        "Chinese": "前触控屏(右上)",
+        "Japanese": "前面タッチ(右上)",
+        "Italian": "",
+        "French": "",
+        "Spanish": "",
+        "Russian": "",
+        "Comments": ""
+    },
+    {
+        "No.": "174",
+        "Tag": "LANG_FRONT_TOUCH_BOTTOM_LEFT",
+        "English": "Front touch (bottom left)",
+        "Chinese": "前触控屏(左下)",
+        "Japanese": "前面タッチ(左下)",
+        "Italian": "",
+        "French": "",
+        "Spanish": "",
+        "Russian": "",
+        "Comments": ""
+    },
+    {
+        "No.": "175",
+        "Tag": "LANG_FRONT_TOUCH_BOTTOM_RIGHT",
+        "English": "Front touch (bottom right)",
+        "Chinese": "前触控屏(右下)",
+        "Japanese": "前面タッチ(右下)",
+        "Italian": "",
+        "French": "",
+        "Spanish": "",
+        "Russian": "",
+        "Comments": ""
+    },
+    {
+        "No.": "176",
+        "Tag": "LANG_FRONT_TOUCH_TWO_FINGERS",
+        "English": "Front touch (two-finger tap)",
+        "Chinese": "前触控屏(双指点击)",
+        "Japanese": "前面タッチ(2本指タップ)",
+        "Italian": "",
+        "French": "",
+        "Spanish": "",
+        "Russian": "",
+        "Comments": ""
+    },
+    {
+        "No.": "177",
+        "Tag": "LANG_DS4_TOUCHPAD_PRESS",
+        "English": "DualShock 4: touch keys need a touchpad press",
+        "Chinese": "DualShock 4：触控热键需按下触控板",
+        "Japanese": "PS4コントローラー：タッチは押し込みで反応",
+        "Italian": "",
+        "French": "",
+        "Spanish": "",
+        "Russian": "",
+        "Comments": ""
+    },
+    {
+        "No.": "178",
+        "Tag": "LANG_DS4_TOUCHPAD_PRESS_INFO",
+        "English": "While a DualShock 4 is in use (from when it is connected or one of its buttons is pressed), only taps that press the touchpad count. A press of a Vita button goes back to plain taps (needs ds34vita)",
+        "Chinese": "使用 DualShock 4 时（连接后或按下其按键后），只有按下触控板的点击才有效。按下 Vita 本机按键后恢复普通点击（需要 ds34vita）",
+        "Japanese": "PS4コントローラー使用中（つないだ時・そのボタンを押した時から）は、タッチパッドを押し込んだタップだけ反応。Vita本体のボタンを押すと元に戻る（ds34vitaが必要）",
+        "Italian": "",
+        "French": "",
+        "Spanish": "",
+        "Russian": "",
+        "Comments": ""
     }
 ]

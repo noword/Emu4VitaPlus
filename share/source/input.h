@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include <atomic>
 #include <functional>
 #include <vector>
 #include <stack>
@@ -15,6 +16,23 @@ const uint32_t SCE_CTRL_RSTICK_UP = 0x04000000;
 const uint32_t SCE_CTRL_RSTICK_RIGHT = 0x08000000;
 const uint32_t SCE_CTRL_RSTICK_DOWN = 0x10000000;
 const uint32_t SCE_CTRL_RSTICK_LEFT = 0x20000000;
+
+// Virtual keys made from taps on the front touch screen, so that they can be bound as hotkeys.
+// sceCtrl does not report these bits to applications, and Input::Poll clears them from the real buttons.
+const uint32_t SCE_CTRL_TOUCH_TOP_LEFT = 0x00020000;
+const uint32_t SCE_CTRL_TOUCH_TOP_RIGHT = 0x00040000;
+const uint32_t SCE_CTRL_TOUCH_BOTTOM_LEFT = 0x00100000;
+const uint32_t SCE_CTRL_TOUCH_BOTTOM_RIGHT = 0x00200000;
+const uint32_t SCE_CTRL_TOUCH_TWO_FINGERS = 0x40000000;
+const uint32_t SCE_CTRL_TOUCH_KEYS = SCE_CTRL_TOUCH_TOP_LEFT |
+                                     SCE_CTRL_TOUCH_TOP_RIGHT |
+                                     SCE_CTRL_TOUCH_BOTTOM_LEFT |
+                                     SCE_CTRL_TOUCH_BOTTOM_RIGHT |
+                                     SCE_CTRL_TOUCH_TWO_FINGERS;
+
+// ds34vita reports a press of the DualShock 4 touchpad with this bit (Ext2 reads only).
+// It is the same value as SCE_CTRL_RSTICK_UP, so Input::Poll takes it out of the real buttons before it adds the stick keys.
+const uint32_t SCE_CTRL_DS4_TOUCHPAD = 0x04000000;
 
 // from https://shinmera.github.io/promptfont/
 #define BUTTON_LEFT "↞"
@@ -91,6 +109,18 @@ struct TurboKeyState
     uint64_t next_change_state_time;
 };
 
+struct TouchTapState
+{
+    bool tracking;
+    bool wait_release;
+    bool moved;
+    uint8_t max_fingers;
+    bool need_press;
+    bool pressed;
+    Emu4VitaPlus::TouchAxis start;
+    uint64_t start_time;
+};
+
 namespace Emu4VitaPlus
 {
     class Input
@@ -134,6 +164,21 @@ namespace Emu4VitaPlus
         Touch *GetFrontTouch() { return &_front_touch; };
         Touch *GetRearTouch() { return &_rear_touch; };
 
+        // Report taps on the front touch screen as SCE_CTRL_TOUCH_* keys.
+        // After it is enabled, a touch that is already on the screen is ignored until all fingers are lifted.
+        void SetTouchKeysEnabled(bool enabled)
+        {
+            _touch_keys_enabled.store(enabled, std::memory_order_relaxed);
+            _touch_keys_reset.store(true, std::memory_order_release);
+        };
+
+        // While a DualShock 4 is in use, report a tap only if its touchpad was pressed during the touch.
+        // Plugins such as ds4vita pass a finger on the touchpad as a touch on the front screen, so a light touch would be a tap.
+        // The press is reported only by plugins that report SCE_CTRL_DS4_TOUCHPAD, such as ds34vita.
+        // A touch on the Vita's own screen cannot be told apart from one on the touchpad,
+        // so the DualShock 4 is in use only from a press of one of its buttons until a press of one of the Vita's (see _UpdateDs4InUse).
+        void SetTouchpadPressRequired(bool required) { _touchpad_press_required.store(required, std::memory_order_relaxed); };
+
     protected:
         std::vector<KeyBinding> _key_up_callbacks;
         std::vector<KeyBinding> _key_down_callbacks;
@@ -157,7 +202,22 @@ namespace Emu4VitaPlus
 
         std::stack<std::vector<KeyBinding>> _callback_stack;
 
+        std::atomic<bool> _touch_keys_enabled{false};
+        std::atomic<bool> _touch_keys_reset{false};
+        std::atomic<bool> _touchpad_press_required{false};
+        TouchTapState _touch_tap{};
+
+        // shared by all inputs, so that the menu and the game agree on the device in use
+        static std::atomic<bool> _ds4_in_use;
+        static std::atomic<bool> _ds4_connected;
+        static std::atomic<uint64_t> _ds4_check_time;
+        uint32_t _last_own_buttons{0};
+        uint32_t _last_own_held{0};
+        uint32_t _last_ds4_buttons{0};
+
         uint32_t _ProcTurbo(uint32_t key);
+        void _UpdateDs4InUse(uint32_t buttons);
+        uint32_t _ProcTouchKeys(bool touchpad_pressed);
         virtual void _ProcCallbacks(uint32_t key);
     };
 }

@@ -247,6 +247,19 @@ void Ui::OnStatusChanged(APP_STATUS status)
         SetInputHooks();
     }
 
+    // Taps on the front touch screen can be bound as hotkeys.
+    // Report them only while they are handled, so that the tap which switches between the game and the menu
+    // is not handled again on the other side.
+    gEmulator->SetTouchpadPressRequired(gConfig->ds4_touchpad_press);
+    gEmulator->SetTouchKeysEnabled(status == APP_STATUS_RUN_GAME && gConfig->HasTouchHotkey());
+    const bool touch_menu_toggle = status == APP_STATUS_SHOW_UI_IN_GAME && (gConfig->hotkeys[MENU_TOGGLE] & SCE_CTRL_TOUCH_KEYS);
+    if (touch_menu_toggle && !_input.GetFrontTouch()->IsEnabled())
+    {
+        _input.GetFrontTouch()->Enable(true);
+    }
+    _input.SetTouchpadPressRequired(gConfig->ds4_touchpad_press);
+    _input.SetTouchKeysEnabled(touch_menu_toggle);
+
     if ((gConfig->hotkeys[MENU_TOGGLE] & SCE_CTRL_PSBUTTON) == SCE_CTRL_PSBUTTON)
     {
         if (status & (APP_STATUS_RUN_GAME | APP_STATUS_REWIND_GAME | APP_STATUS_SHOW_UI_IN_GAME))

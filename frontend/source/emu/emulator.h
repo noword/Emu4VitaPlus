@@ -71,6 +71,8 @@ public:
     float GetAspectRatio() { return _av_info.geometry.aspect_ratio; };
     double GetMsPerFrame() { return _delay.GetInterval(); };
     void StartInput() { _input.Start(); };
+    void SetTouchKeysEnabled(bool enabled) { _input.SetTouchKeysEnabled(enabled); };
+    void SetTouchpadPressRequired(bool required) { _input.SetTouchpadPressRequired(required); };
     void StopInput() { _input.Stop(); }
     int16_t GetInputInfo(AnalogAxis &left, AnalogAxis &right, const TouchState **front, const TouchState **rear);
     bool NeedShowKeyboard() { return _keyboard && _keyboard->Visable(); };
